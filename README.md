@@ -2,7 +2,7 @@
 
 Initial full-stack scaffold for a FastAPI backend and React TypeScript frontend.
 
-The current version contains only a health-check API and a simple frontend confirmation page. News retrieval and AI-generated analysis will be added in later phases.
+The current version contains a health-check API, NewsAPI-based company news retrieval, and a simple frontend confirmation page. AI-generated analysis will be added in a later phase.
 
 ## Prerequisites
 
@@ -32,6 +32,14 @@ backend/.venv/bin/python -m uvicorn app.main:app --reload --app-dir backend
 ```
 
 The health endpoint will be available at `http://localhost:8000/api/health`.
+
+The company news endpoint accepts a company name, a lookback period from 1 to 90 days, and a result limit from 1 to 50:
+
+```text
+GET http://localhost:8000/api/news?company=Bain%20%26%20Company&days=30&limit=10
+```
+
+Configure the NewsAPI integration in `backend/.env` using the variables documented in `backend/.env.example`. The API returns an empty `articles` list when NewsAPI has no relevant results.
 
 Run the backend tests:
 
@@ -63,6 +71,5 @@ npm --prefix frontend run build
 
 ## Future setup placeholders
 
-- News provider configuration: not implemented
 - LLM provider configuration: not implemented
 - Deployment instructions: not defined

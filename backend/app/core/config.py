@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,6 +11,9 @@ class Settings(BaseSettings):
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ]
+    news_api_key: SecretStr | None = None
+    news_api_base_url: str = "https://newsapi.org"
+    news_api_timeout_seconds: float = 10.0
 
     model_config = SettingsConfigDict(
         env_file=(".env", "backend/.env"),
