@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     news_api_key: SecretStr | None = None
     news_api_base_url: str = "https://newsapi.org"
     news_api_timeout_seconds: float = 10.0
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_timeout_seconds: float = 30.0
 
     model_config = SettingsConfigDict(
         env_file=(".env", "backend/.env"),

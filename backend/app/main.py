@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.briefings import router as briefings_router
 from app.api.news import router as news_router
 from app.core.config import get_settings
 
@@ -15,6 +16,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(news_router)
+app.include_router(briefings_router)
 
 
 @app.get("/api/health")

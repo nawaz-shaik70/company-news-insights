@@ -1,0 +1,71 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.api.news import get_news_service
+from app.core.config import Settings, get_settings
+from app.core.errors import (
+    GeminiAuthenticationError,
+    GeminiConfigurationError,
+    GeminiProviderError,
+    GeminiRateLimitError,
+    GeminiResponseError,
+    GeminiTimeoutError,
+    NewsAuthenticationError,
+    NewsConfigurationError,
+    NewsProviderError,
+    NewsRateLimitError,
+    NewsTimeoutError,
+)
+from app.models.briefing import BriefingRequest, BriefingResponse
+from app.providers.gemini import GeminiProvider
+from app.services.briefing import BriefingService
+from app.services.news import NewsService
+
+router = APIRouter(prefix="/api", tags=["briefings"])
+
+
+def get_briefing_service(
+    settings: Annotated[Settings, Depends(get_settings)],
+    news_service: Annotated[NewsService, Depends(get_news_service)],
+) -> BriefingService:
+    api_key = (
+        settings.gemini_api_key.get_secret_value()
+        if settings.gemini_api_key
+        else None
+    )
+    provider = GeminiProvider(
+        api_key=api_key,
+        model=settings.gemini_model,
+        timeout_seconds=settings.gemini_timeout_seconds,
+    )
+    return BriefingService(news_service=news_service, generator=provider)
+
+
+@router.post("/briefings", response_model=BriefingResponse)
+async def create_briefing(
+    request: BriefingRequest,
+    service: Annotated[BriefingService, Depends(get_briefing_service)],
+) -> BriefingResponse:
+    try:
+        return await service.create_briefing(request.company)
+    except NewsConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except NewsAuthenticationError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except NewsRateLimitError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except NewsTimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except NewsProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except GeminiConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except GeminiAuthenticationError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except GeminiRateLimitError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except GeminiTimeoutError as exc:
+        raise HTTPException(status_code=504, detail=str(exc)) from exc
+    except (GeminiResponseError, GeminiProviderError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
