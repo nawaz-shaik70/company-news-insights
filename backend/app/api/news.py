@@ -39,7 +39,7 @@ def get_news_service(settings: Annotated[Settings, Depends(get_settings)]) -> Ne
 @router.get("/news", response_model=CompanyNewsResponse)
 async def get_company_news(
     company: Annotated[str, Query(min_length=2, max_length=100)],
-    days: Annotated[int, Query(ge=1, le=90)] = 30,
+    days: Annotated[int, Query(ge=1, le=30)] = 30,
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
     service: NewsService = Depends(get_news_service),
 ) -> CompanyNewsResponse:
