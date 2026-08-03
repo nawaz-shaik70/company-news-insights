@@ -47,7 +47,7 @@ export function EmptyState({
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground text-pretty">
         We couldn&apos;t find recent coverage for{" "}
         <span className="font-medium text-foreground">{company}</span> in the
-        selected period. Try a different company name or widen the news period.
+        last 30 days. Try a different company name.
       </p>
       <Button className="mt-5" onClick={onNewSearch}>
         Try another company

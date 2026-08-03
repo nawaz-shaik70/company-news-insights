@@ -1,55 +1,37 @@
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { Info } from "lucide-react"
 import { SectionHeading } from "@/components/SectionHeading"
 import { ArticleCard } from "./ArticleCard"
-import { cn } from "@/lib/utils"
-import type { Briefing } from "@/lib/types"
+import type { Article } from "@/lib/types"
 
-type Sort = "relevant" | "newest"
-
-const relevanceRank = { High: 0, Medium: 1, Low: 2 }
-
-export function NewsSection({ briefing }: { briefing: Briefing }) {
-  const [sort, setSort] = useState<Sort>("relevant")
+export function NewsSection({
+  articles,
+  articleCount,
+  period,
+}: {
+  articles: Article[]
+  articleCount: number
+  period: number
+}) {
 
   const sorted = useMemo(() => {
-    const list = [...briefing.articles]
-    if (sort === "relevant") {
-      list.sort(
-        (a, b) => relevanceRank[a.relevance] - relevanceRank[b.relevance],
-      )
-    } else {
-      list.sort(
-        (a, b) =>
-          new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
-      )
-    }
+    const list = [...articles]
+    list.sort(
+      (a, b) =>
+        new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
+    )
     return list
-  }, [briefing.articles, sort])
+  }, [articles])
 
   return (
     <div>
       <SectionHeading
         title="News"
-        description={`${briefing.articleCount} articles from the last ${briefing.period} days.`}
+        description={`${articleCount} articles from the last ${period} days.`}
         action={
-          <div className="inline-flex rounded-md border border-border bg-muted p-1">
-            {(["relevant", "newest"] as Sort[]).map((s) => (
-              <button
-                key={s}
-                onClick={() => setSort(s)}
-                aria-pressed={sort === s}
-                className={cn(
-                  "h-8 rounded px-3 text-sm font-medium capitalize transition-colors",
-                  sort === s
-                    ? "bg-surface text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {s === "relevant" ? "Most relevant" : "Newest"}
-              </button>
-            ))}
-          </div>
+          <span className="inline-flex h-8 items-center rounded-md border border-border bg-surface px-3 text-sm font-medium text-foreground shadow-sm">
+            Newest
+          </span>
         }
       />
 

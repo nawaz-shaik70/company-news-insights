@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Sidebar, type SectionId } from "@/components/briefing/Sidebar"
 import { WorkspaceHeader } from "@/components/briefing/WorkspaceHeader"
@@ -13,68 +13,67 @@ import {
   ErrorState,
 } from "@/components/briefing/StateViews"
 import { buildMockBriefing } from "@/lib/mock-data"
-import type { BriefingState, NewsPeriod } from "@/lib/types"
+import { fetchCompanyNews, toDisplayArticle } from "@/lib/news-api"
+import type { Article, Briefing, NewsPeriod } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-/**
- * Demo state override. Since there is no backend, the "company" name is used to
- * trigger the various realistic mock states so reviewers can see each one:
- *   - "empty"  -> no-results state
- *   - "error"  -> API error state
- *   - anything else -> successful briefing
- */
-function resolveOutcome(company: string): "success" | "empty" | "error" {
-  const c = company.trim().toLowerCase()
-  if (c === "empty" || c === "no results") return "empty"
-  if (c === "error" || c === "fail") return "error"
-  return "success"
-}
+type PageState =
+  | { status: "loading" }
+  | {
+      status: "success"
+      briefing: Briefing
+      newsArticles: Article[]
+      articleCount: number
+    }
+  | { status: "empty" }
+  | { status: "error" }
 
 export default function BriefingPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
 
   const company = params.get("company") || "Northwind Materials"
-  const period = (Number(params.get("period")) || 30) as NewsPeriod
+  const period: NewsPeriod = 30
 
   const [active, setActive] = useState<SectionId>("overview")
-  const [state, setState] = useState<BriefingState>({ status: "loading" })
-
-  const outcome = useMemo(() => resolveOutcome(company), [company])
+  const [state, setState] = useState<PageState>({ status: "loading" })
+  const [retryCount, setRetryCount] = useState(0)
 
   useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
     setState({ status: "loading" })
     setActive("overview")
 
-    const timer = setTimeout(() => {
-      if (cancelled) return
-      if (outcome === "empty") {
-        setState({ status: "empty" })
-      } else if (outcome === "error") {
-        setState({ status: "error" })
-      } else {
+    async function loadNews() {
+      try {
+        const response = await fetchCompanyNews(company, controller.signal)
+        if (response.articles.length === 0) {
+          setState({ status: "empty" })
+          return
+        }
         setState({
           status: "success",
           briefing: buildMockBriefing(company, period),
+          newsArticles: response.articles.map(toDisplayArticle),
+          articleCount: response.article_count,
         })
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return
+        setState({ status: "error" })
       }
-    }, 1100)
-
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
     }
-  }, [company, period, outcome])
+
+    void loadNews()
+
+    return () => controller.abort()
+  }, [company, period, retryCount])
 
   function handleSearch(newCompany: string) {
-    setParams({ company: newCompany, period: String(period) })
+    setParams({ company: newCompany })
   }
 
   function retry() {
-    // Re-trigger the effect by nudging the params.
-    setParams({ company, period: String(period) })
-    setState({ status: "loading" })
+    setRetryCount((count) => count + 1)
   }
 
   const showMeta = state.status === "success"
@@ -92,7 +91,7 @@ export default function BriefingPage() {
           company={company}
           period={period}
           articleCount={
-            state.status === "success" ? state.briefing.articleCount : 0
+            state.status === "success" ? state.articleCount : 0
           }
           onBack={() => navigate("/")}
           onSearch={handleSearch}
@@ -133,7 +132,11 @@ export default function BriefingPage() {
               {active === "overview" ? (
                 <OverviewSection briefing={state.briefing} />
               ) : active === "news" ? (
-                <NewsSection briefing={state.briefing} />
+                <NewsSection
+                  articles={state.newsArticles}
+                  articleCount={state.articleCount}
+                  period={period}
+                />
               ) : active === "insights" ? (
                 <InsightsSection briefing={state.briefing} />
               ) : active === "recommendations" ? (

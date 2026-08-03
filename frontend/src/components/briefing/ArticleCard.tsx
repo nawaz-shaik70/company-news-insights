@@ -45,9 +45,11 @@ export function ArticleCard({
           <span className="font-medium text-foreground/70">{article.source}</span>
           <span aria-hidden="true">·</span>
           <span>{article.relativeTime}</span>
-          <Badge tone={relevanceTone[article.relevance]} className="ml-1">
-            {article.relevance} relevance
-          </Badge>
+          {article.relevance ? (
+            <Badge tone={relevanceTone[article.relevance]} className="ml-1">
+              {article.relevance} relevance
+            </Badge>
+          ) : null}
         </div>
 
         {!compact ? (

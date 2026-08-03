@@ -14,8 +14,8 @@ export type Article = {
   publishedAt: string // ISO date
   relativeTime: string // e.g. "2 hours ago"
   summary: string
-  relevance: "High" | "Medium" | "Low"
-  category:
+  relevance?: "High" | "Medium" | "Low"
+  category?:
     | "Financials"
     | "Products"
     | "Partnerships"
@@ -25,6 +25,21 @@ export type Article = {
   url: string
   /** whether publisher provided full text */
   fullTextAvailable: boolean
+}
+
+export type NewsApiArticle = {
+  title: string
+  description: string | null
+  source: string
+  author: string | null
+  url: string
+  published_at: string
+}
+
+export type CompanyNewsResponse = {
+  company: string
+  article_count: number
+  articles: NewsApiArticle[]
 }
 
 export type Insight = {
