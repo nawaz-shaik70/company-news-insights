@@ -1,9 +1,8 @@
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 
-from app.models.article import Article
+from app.models.article import Article, ArticleProvider
 
 BriefingStatus = Literal["complete", "limited_evidence", "insufficient_evidence"]
 
@@ -40,8 +39,6 @@ class GeminiBriefing(BaseModel):
     risks_and_uncertainties: list[GeminiFinding] = Field(max_length=6)
     insights: list[GeminiFinding] = Field(max_length=6)
     recommendations: list[GeminiRecommendation] = Field(max_length=6)
-    client_questions: list[str] = Field(max_length=8)
-    limitations: list[str] = Field(max_length=6)
 
 
 class SourceReference(BaseModel):
@@ -73,15 +70,12 @@ class BriefingContent(BaseModel):
     risks_and_uncertainties: list[BriefingFinding]
     insights: list[BriefingFinding]
     recommendations: list[BriefingRecommendation]
-    client_questions: list[str]
-    limitations: list[str]
 
 
 class BriefingResponse(BaseModel):
     company: str
-    generated_at: datetime
     status: BriefingStatus
     article_count: int
-    warnings: list[str]
+    providers_used: list[ArticleProvider] = Field(default_factory=list)
     articles: list[Article]
     briefing: BriefingContent | None

@@ -1,9 +1,9 @@
-from datetime import datetime, timezone
 from typing import Protocol
 
 from pydantic import HttpUrl
 
-from app.models.article import Article
+from app.core.article_utils import normalize_url
+from app.models.article import Article, ArticleProvider
 from app.models.briefing import (
     BriefingContent,
     BriefingFinding,
@@ -17,10 +17,6 @@ from app.models.briefing import (
     SourceReference,
 )
 from app.services.news import NewsService
-
-UNSUPPORTED_CONTENT_WARNING = (
-    "One or more unsupported generated items were omitted."
-)
 
 
 class BriefingGenerator(Protocol):
@@ -41,28 +37,20 @@ class BriefingService:
         self._generator = generator
 
     async def create_briefing(self, company: str) -> BriefingResponse:
-        articles = await self._news_service.get_company_news(
+        collection = await self._news_service.get_company_news(
             company,
             days=30,
             limit=10,
         )
-        usable_articles = [
-            article
-            for article in articles
-            if article.description and article.description.strip()
-        ]
+        articles = collection.articles
+        usable_articles = articles
 
         if not usable_articles:
-            message = (
-                "No relevant articles were found in the last 30 days."
-                if not articles
-                else "Recent articles did not include usable publisher descriptions."
-            )
             return self._response(
                 company=company,
                 articles=articles,
+                providers_used=collection.providers_used,
                 status="insufficient_evidence",
-                warnings=[message],
                 briefing=None,
             )
 
@@ -71,26 +59,21 @@ class BriefingService:
             generated,
             usable_articles,
         )
-        warnings: list[str] = []
         status: BriefingStatus = (
             "limited_evidence" if len(usable_articles) < 3 else "complete"
         )
 
         if unsupported_content:
-            warnings.append(UNSUPPORTED_CONTENT_WARNING)
             status = "limited_evidence"
 
         if briefing is None:
-            warnings.append(
-                "No source-supported generated content remained after validation."
-            )
             status = "limited_evidence"
 
         return self._response(
             company=company,
             articles=articles,
+            providers_used=collection.providers_used,
             status=status,
-            warnings=warnings,
             briefing=briefing,
         )
 
@@ -99,7 +82,11 @@ class BriefingService:
         generated: GeminiBriefing,
         articles: list[Article],
     ) -> tuple[BriefingContent | None, bool]:
-        article_by_url = {str(article.url): article for article in articles}
+        article_by_url = {
+            normalized: article
+            for article in articles
+            if (normalized := normalize_url(str(article.url))) is not None
+        }
         unsupported_content = False
 
         summary_sources, invalid = BriefingService._source_references(
@@ -154,8 +141,6 @@ class BriefingService:
                 risks_and_uncertainties=risks,
                 insights=insights,
                 recommendations=recommendations,
-                client_questions=generated.client_questions,
-                limitations=generated.limitations,
             ),
             unsupported_content,
         )
@@ -219,7 +204,10 @@ class BriefingService:
         seen: set[str] = set()
         had_invalid = False
         for url in urls:
-            key = str(url)
+            key = normalize_url(str(url))
+            if key is None:
+                had_invalid = True
+                continue
             article = article_by_url.get(key)
             if article is None:
                 had_invalid = True
@@ -240,16 +228,15 @@ class BriefingService:
     def _response(
         company: str,
         articles: list[Article],
+        providers_used: list[ArticleProvider],
         status: BriefingStatus,
-        warnings: list[str],
         briefing: BriefingContent | None,
     ) -> BriefingResponse:
         return BriefingResponse(
             company=company,
-            generated_at=datetime.now(timezone.utc),
             status=status,
             article_count=len(articles),
-            warnings=warnings,
+            providers_used=providers_used,
             articles=articles,
             briefing=briefing,
         )

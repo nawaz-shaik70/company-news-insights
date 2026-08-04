@@ -1,26 +1,60 @@
+import type { ReactNode } from "react"
 import {
-  Clock,
-  TrendingUp,
   AlertTriangle,
+  Clock,
   ListChecks,
-  MessageCircleQuestion,
+  TrendingUp,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card"
 import { Badge } from "@/components/ui/Badge"
 import { SourceChips } from "@/components/SourceChips"
 import { SectionHeading } from "@/components/SectionHeading"
 import { ArticleCard } from "./ArticleCard"
-import type { Briefing } from "@/lib/types"
+import type {
+  Article,
+  BriefingContent,
+  BriefingFinding,
+  BriefingRecommendation,
+} from "@/lib/types"
 
-export function OverviewSection({ briefing }: { briefing: Briefing }) {
-  const { overview, articles } = briefing
-  const topArticles = articles.filter((a) => a.relevance === "High").slice(0, 3)
+export function OverviewSection({
+  briefing,
+  articles,
+}: {
+  briefing: BriefingContent
+  articles: Article[]
+}) {
+  const topArticles = articles.filter((article) => article.title.trim()).slice(0, 3)
+  const summary = briefing.executive_summary?.text.trim()
+  const developments = briefing.key_developments.filter(
+    (development) => development.title.trim() || development.detail.trim(),
+  )
+  const insights = briefing.insights.filter(
+    (insight) => insight.title.trim() || insight.detail.trim(),
+  )
+  const risks = briefing.risks_and_uncertainties.filter(
+    (risk) => risk.title.trim() || risk.detail.trim(),
+  )
+  const recommendations = briefing.recommendations.filter(
+    (recommendation) =>
+      recommendation.action.trim() || recommendation.rationale.trim(),
+  )
+  const hasPrimaryContent =
+    Boolean(summary) || developments.length > 0 || topArticles.length > 0
+  const hasSidebarContent =
+    insights.length > 0 ||
+    risks.length > 0 ||
+    recommendations.length > 0
+
+  if (!hasPrimaryContent && !hasSidebarContent) {
+    return null
+  }
 
   return (
     <div>
       <SectionHeading
         title="Executive briefing"
-        description="A 60-second read to prepare for the client conversation."
+        description="A concise, source-grounded view of recent company developments."
         action={
           <Badge tone="neutral">
             <Clock className="mr-1 h-3 w-3" aria-hidden="true" />
@@ -29,114 +63,122 @@ export function OverviewSection({ briefing }: { briefing: Briefing }) {
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Summary</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
-                {overview.executiveSummary}
-              </p>
-            </CardContent>
-          </Card>
+      <div
+        className={
+          hasPrimaryContent && hasSidebarContent
+            ? "grid gap-5 lg:grid-cols-3"
+            : "grid gap-5"
+        }
+      >
+        {hasPrimaryContent ? (
+          <div className={hasSidebarContent ? "space-y-5 lg:col-span-2" : "space-y-5"}>
+          {summary ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Summary</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm leading-relaxed text-muted-foreground text-pretty">
+                  {summary}
+                </p>
+                <SourceChips
+                  sources={briefing.executive_summary?.sources ?? []}
+                  className="mt-3"
+                />
+              </CardContent>
+            </Card>
+          ) : null}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Top developments</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {overview.topDevelopments.map((d, i) => (
-                <div
-                  key={d.id}
-                  className="border-b border-border pb-4 last:border-0 last:pb-0"
-                >
-                  <div className="flex gap-3">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-accent-foreground">
-                      {i + 1}
-                    </span>
-                    <div>
-                      <h4 className="text-sm font-semibold text-foreground">
-                        {d.title}
-                      </h4>
-                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                        {d.detail}
-                      </p>
-                      <SourceChips sources={d.sources} className="mt-2" />
+          {developments.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Top developments</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {developments.map((development, index) => (
+                  <div
+                    key={`${development.title}-${index}`}
+                    className="border-b border-border pb-4 last:border-0 last:pb-0"
+                  >
+                    <div className="flex gap-3">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-semibold text-accent-foreground">
+                        {index + 1}
+                      </span>
+                      <div>
+                        {development.title.trim() ? (
+                          <h4 className="text-sm font-semibold text-foreground">
+                            {development.title}
+                          </h4>
+                        ) : null}
+                        {development.detail.trim() ? (
+                          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                            {development.detail}
+                          </p>
+                        ) : null}
+                        <SourceChips
+                          sources={development.sources}
+                          className="mt-2"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Top supporting news</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {topArticles.map((a) => (
-                <ArticleCard key={a.id} article={a} compact />
-              ))}
-            </CardContent>
-          </Card>
-        </div>
+          {topArticles.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Top supporting news</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {topArticles.map((article) => (
+                  <ArticleCard key={article.id} article={article} compact />
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+          </div>
+        ) : null}
 
-        <div className="space-y-5">
-          <ListCard
+        {hasSidebarContent ? (
+          <div className="space-y-5">
+          <FindingListCard
             icon={<TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />}
             title="Why this may matter"
-            items={overview.whyItMatters}
+            items={insights}
           />
-          <ListCard
+          <FindingListCard
             icon={
               <AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />
             }
             title="Risks & uncertainties"
-            items={overview.risks}
+            items={risks}
           />
-          <ListCard
+          <RecommendationListCard
             icon={<ListChecks className="h-4 w-4 text-primary" aria-hidden="true" />}
             title="Recommended preparation"
-            items={overview.prepActions}
+            items={recommendations}
           />
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <MessageCircleQuestion
-                  className="h-4 w-4 text-primary"
-                  aria-hidden="true"
-                />
-                <CardTitle>Client discussion questions</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <ol className="space-y-2">
-                {overview.discussionQuestions.map((q, i) => (
-                  <li key={i} className="flex gap-2 text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground/60">{i + 1}.</span>
-                    <span className="text-pretty">{q}</span>
-                  </li>
-                ))}
-              </ol>
-            </CardContent>
-          </Card>
-        </div>
+          </div>
+        ) : null}
       </div>
     </div>
   )
 }
 
-function ListCard({
+function FindingListCard({
   icon,
   title,
   items,
 }: {
-  icon: React.ReactNode
+  icon: ReactNode
   title: string
-  items: string[]
+  items: BriefingFinding[]
 }) {
+  if (items.length === 0) return null
+
   return (
     <Card>
       <CardHeader>
@@ -146,11 +188,54 @@ function ListCard({
         </div>
       </CardHeader>
       <CardContent>
-        <ul className="space-y-2">
-          {items.map((item, i) => (
-            <li key={i} className="flex gap-2 text-sm text-muted-foreground">
-              <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-muted-foreground/50" />
-              <span className="text-pretty">{item}</span>
+        <ul className="space-y-3">
+          {items.map((item, index) => (
+            <li key={`${item.title}-${index}`} className="text-sm text-muted-foreground">
+              {item.title.trim() ? (
+                <p className="font-medium text-foreground">{item.title}</p>
+              ) : null}
+              {item.detail.trim() ? (
+                <p className="mt-1 text-pretty">{item.detail}</p>
+              ) : null}
+              <SourceChips sources={item.sources} className="mt-1.5" />
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  )
+}
+
+function RecommendationListCard({
+  icon,
+  title,
+  items,
+}: {
+  icon: ReactNode
+  title: string
+  items: BriefingRecommendation[]
+}) {
+  if (items.length === 0) return null
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          {icon}
+          <CardTitle>{title}</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <ul className="space-y-3">
+          {items.map((item, index) => (
+            <li key={`${item.action}-${index}`} className="text-sm text-muted-foreground">
+              {item.action.trim() ? (
+                <p className="font-medium text-foreground">{item.action}</p>
+              ) : null}
+              {item.rationale.trim() ? (
+                <p className="mt-1 text-pretty">{item.rationale}</p>
+              ) : null}
+              <SourceChips sources={item.sources} className="mt-1.5" />
             </li>
           ))}
         </ul>

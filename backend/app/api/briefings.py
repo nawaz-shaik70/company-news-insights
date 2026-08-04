@@ -18,8 +18,10 @@ from app.core.errors import (
     NewsTimeoutError,
 )
 from app.models.briefing import BriefingRequest, BriefingResponse
+from app.models.follow_up import FollowUpRequest, FollowUpResponse
 from app.providers.gemini import GeminiProvider
 from app.services.briefing import BriefingService
+from app.services.follow_up import FollowUpService
 from app.services.news import NewsService
 
 router = APIRouter(prefix="/api", tags=["briefings"])
@@ -40,6 +42,22 @@ def get_briefing_service(
         timeout_seconds=settings.gemini_timeout_seconds,
     )
     return BriefingService(news_service=news_service, generator=provider)
+
+
+def get_follow_up_service(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> FollowUpService:
+    api_key = (
+        settings.gemini_api_key.get_secret_value()
+        if settings.gemini_api_key
+        else None
+    )
+    provider = GeminiProvider(
+        api_key=api_key,
+        model=settings.gemini_model,
+        timeout_seconds=settings.gemini_timeout_seconds,
+    )
+    return FollowUpService(generator=provider)
 
 
 @router.post("/briefings", response_model=BriefingResponse)
@@ -69,3 +87,37 @@ async def create_briefing(
         raise HTTPException(status_code=504, detail=str(exc)) from exc
     except (GeminiResponseError, GeminiProviderError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post("/briefings/ask", response_model=FollowUpResponse)
+async def ask_briefing(
+    request: FollowUpRequest,
+    service: Annotated[FollowUpService, Depends(get_follow_up_service)],
+) -> FollowUpResponse:
+    try:
+        return await service.answer_question(request)
+    except GeminiConfigurationError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Follow-up answers are not configured.",
+        ) from exc
+    except GeminiAuthenticationError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to answer this question right now.",
+        ) from exc
+    except GeminiRateLimitError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail="The follow-up service is busy. Please try again shortly.",
+        ) from exc
+    except GeminiTimeoutError as exc:
+        raise HTTPException(
+            status_code=504,
+            detail="The follow-up request timed out. Please try again.",
+        ) from exc
+    except (GeminiResponseError, GeminiProviderError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Unable to answer this question right now.",
+        ) from exc

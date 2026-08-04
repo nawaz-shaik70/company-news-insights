@@ -1,11 +1,11 @@
 import asyncio
 from contextlib import suppress
-from typing import Any, NoReturn, Protocol
+from typing import Any, NoReturn, Protocol, TypeVar
 
 import httpx
 from google import genai
 from google.genai import errors, types
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.core.errors import (
     GeminiAuthenticationError,
@@ -16,8 +16,16 @@ from app.core.errors import (
     GeminiTimeoutError,
 )
 from app.models.article import Article
-from app.models.briefing import GeminiBriefing
+from app.models.briefing import BriefingContent, GeminiBriefing
+from app.models.follow_up import (
+    FollowUpArticle,
+    FollowUpTurn,
+    GeminiFollowUpAnswer,
+)
 from app.prompts.briefing import BRIEFING_SYSTEM_INSTRUCTION, build_briefing_prompt
+from app.prompts.follow_up import FOLLOW_UP_SYSTEM_INSTRUCTION, build_follow_up_prompt
+
+StructuredResponse = TypeVar("StructuredResponse", bound=BaseModel)
 
 
 class AsyncInteractions(Protocol):
@@ -42,6 +50,38 @@ class GeminiProvider:
         company: str,
         articles: list[Article],
     ) -> GeminiBriefing:
+        return await self._generate_structured(
+            prompt=build_briefing_prompt(company, articles),
+            system_instruction=BRIEFING_SYSTEM_INSTRUCTION,
+            response_model=GeminiBriefing,
+        )
+
+    async def answer_follow_up(
+        self,
+        company: str,
+        question: str,
+        articles: list[FollowUpArticle],
+        briefing: BriefingContent | None,
+        history: list[FollowUpTurn],
+    ) -> GeminiFollowUpAnswer:
+        return await self._generate_structured(
+            prompt=build_follow_up_prompt(
+                company=company,
+                question=question,
+                articles=articles,
+                briefing=briefing,
+                history=history,
+            ),
+            system_instruction=FOLLOW_UP_SYSTEM_INSTRUCTION,
+            response_model=GeminiFollowUpAnswer,
+        )
+
+    async def _generate_structured(
+        self,
+        prompt: str,
+        system_instruction: str,
+        response_model: type[StructuredResponse],
+    ) -> StructuredResponse:
         if not self._api_key:
             raise GeminiConfigurationError("Gemini credentials are not configured.")
         if not self._model:
@@ -62,14 +102,14 @@ class GeminiProvider:
             async with asyncio.timeout(self._timeout_seconds):
                 interaction = await interactions.create(
                     model=self._model,
-                    input=build_briefing_prompt(company, articles),
-                    system_instruction=BRIEFING_SYSTEM_INSTRUCTION,
+                    input=prompt,
+                    system_instruction=system_instruction,
                     store=False,
                     background=False,
                     response_format={
                         "type": "text",
                         "mime_type": "application/json",
-                        "schema": GeminiBriefing.model_json_schema(),
+                        "schema": response_model.model_json_schema(),
                     },
                 )
         except TimeoutError as exc:
@@ -93,7 +133,7 @@ class GeminiProvider:
             raise GeminiResponseError("Gemini returned an empty response.")
 
         try:
-            return GeminiBriefing.model_validate_json(output_text)
+            return response_model.model_validate_json(output_text)
         except ValidationError as exc:
             raise GeminiResponseError(
                 "Gemini returned an invalid structured response."

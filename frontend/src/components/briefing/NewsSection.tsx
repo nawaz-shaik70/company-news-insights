@@ -15,13 +15,15 @@ export function NewsSection({
 }) {
 
   const sorted = useMemo(() => {
-    const list = [...articles]
+    const list = articles.filter((article) => article.title.trim())
     list.sort(
       (a, b) =>
         new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime(),
     )
     return list
   }, [articles])
+
+  if (sorted.length === 0) return null
 
   return (
     <div>

@@ -1,8 +1,9 @@
-# Bain News Insights
+# Company News Insights
 
-Initial full-stack scaffold for a FastAPI backend and React TypeScript frontend.
+FastAPI and React TypeScript application for source-grounded company briefings.
 
-The current version contains a health-check API, NewsAPI-based company news retrieval, a Gemini-powered briefing endpoint, and a React frontend.
+The application contains health and company-news APIs, Gemini-powered briefing
+and follow-up endpoints, and a React frontend.
 
 ## Prerequisites
 
@@ -39,7 +40,15 @@ The company news endpoint accepts a company name, a lookback period from 1 to 30
 GET http://localhost:8000/api/news?company=Bain%20%26%20Company&days=30&limit=10
 ```
 
-Configure the NewsAPI integration in `backend/.env` using the variables documented in `backend/.env.example`. The API returns an empty `articles` list when NewsAPI has no relevant results.
+Company news is collected from Google News RSS, plus NewsAPI when
+`NEWS_API_KEY` is configured. Provider failures are isolated when
+another provider returns usable coverage. The backend normalizes, filters,
+deduplicates, scores, and diversifies the combined results before retaining the
+strongest articles.
+
+Google News RSS links are preserved as returned by the feed. The backend does
+not perform an additional redirect-resolution request, avoiding extra latency
+and a second outbound request per article.
 
 The briefing endpoint accepts a company name and uses the latest 30 days of available article evidence:
 
@@ -50,7 +59,12 @@ Content-Type: application/json
 {"company": "Microsoft"}
 ```
 
-Configure Gemini with the variables documented in `backend/.env.example`. Empty or unusable evidence returns an `insufficient_evidence` response without calling Gemini.
+Configure Gemini with the variables documented in `backend/.env.example`.
+Gemini is called only after the backend has retained usable company coverage.
+
+The briefing response includes `providers_used`, listing only providers that
+contributed retained articles. Each returned article also includes its
+`provider`; internal relevance scores are not exposed.
 
 Run the backend tests:
 
@@ -79,7 +93,3 @@ Create a production build:
 ```bash
 npm --prefix frontend run build
 ```
-
-## Future setup placeholders
-
-- Deployment instructions: not defined

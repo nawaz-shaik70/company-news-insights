@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 
 from app.models.article import Article
 from app.models.briefing import GeminiBriefing
-from app.services.briefing import BriefingService, UNSUPPORTED_CONTENT_WARNING
+from app.services.briefing import BriefingService
+from app.services.news import NewsCollection
 
 
 def article(number: int, description: str | None = "Publisher description") -> Article:
@@ -33,20 +34,26 @@ def generated(summary_url: str, finding_urls: list[str] | None = None) -> Gemini
             "risks_and_uncertainties": [],
             "insights": [],
             "recommendations": [],
-            "client_questions": ["What does this development mean for Acme?"],
-            "limitations": [],
         }
     )
 
 
 class FakeNewsService:
-    def __init__(self, articles: list[Article]) -> None:
+    def __init__(
+        self,
+        articles: list[Article],
+        providers_used: list[str] | None = None,
+    ) -> None:
         self.articles = articles
+        self.providers_used = providers_used or []
         self.kwargs = None
 
-    async def get_company_news(self, company: str, **kwargs) -> list[Article]:
+    async def get_company_news(self, company: str, **kwargs) -> NewsCollection:
         self.kwargs = {"company": company, **kwargs}
-        return self.articles
+        return NewsCollection(
+            articles=self.articles,
+            providers_used=self.providers_used,
+        )
 
 
 class FakeGenerator:
@@ -81,16 +88,17 @@ def test_zero_articles_returns_insufficient_evidence_without_gemini() -> None:
     assert news.kwargs == {"company": "Acme", "days": 30, "limit": 10}
 
 
-def test_articles_without_descriptions_do_not_call_gemini() -> None:
-    generator = FakeGenerator()
+def test_article_titles_without_descriptions_can_support_a_limited_briefing() -> None:
+    source_article = article(1, description=None)
+    generator = FakeGenerator(generated(str(source_article.url)))
 
     response = run_service(
-        BriefingService(FakeNewsService([article(1, description=None)]), generator)
+        BriefingService(FakeNewsService([source_article]), generator)
     )
 
-    assert response.status == "insufficient_evidence"
+    assert response.status == "limited_evidence"
     assert response.article_count == 1
-    assert generator.calls == []
+    assert len(generator.calls) == 1
 
 
 def test_one_or_two_usable_articles_return_limited_evidence() -> None:
@@ -111,7 +119,44 @@ def test_three_usable_articles_normally_return_complete() -> None:
     response = run_service(BriefingService(FakeNewsService(articles), generator))
 
     assert response.status == "complete"
-    assert response.warnings == []
+
+
+def test_response_reports_only_providers_that_contributed_retained_articles() -> None:
+    articles = [article(1), article(2), article(3)]
+    generator = FakeGenerator(generated(str(articles[0].url)))
+
+    response = run_service(
+        BriefingService(
+            FakeNewsService(
+                articles,
+                providers_used=["Google News RSS", "NewsAPI"],
+            ),
+            generator,
+        )
+    )
+
+    assert response.providers_used == ["Google News RSS", "NewsAPI"]
+
+
+def test_citation_validation_uses_normalized_urls() -> None:
+    source_article = Article(
+        title="Acme reports revenue growth",
+        description="Acme reported higher revenue and updated guidance.",
+        source="Business Daily",
+        url="https://example.com/results?id=7&utm_source=feed",
+        published_at=datetime(2026, 8, 1, tzinfo=timezone.utc),
+    )
+    result = generated(
+        "https://example.com/results?utm_campaign=briefing&id=7#summary"
+    )
+
+    response = run_service(
+        BriefingService(FakeNewsService([source_article]), FakeGenerator(result))
+    )
+
+    assert response.briefing is not None
+    assert response.briefing.executive_summary is not None
+    assert response.briefing.executive_summary.sources[0].url == source_article.url
 
 
 def test_invalid_citations_are_removed_without_discarding_valid_items() -> None:
@@ -136,7 +181,6 @@ def test_invalid_citations_are_removed_without_discarding_valid_items() -> None:
     )
 
     assert response.status == "limited_evidence"
-    assert response.warnings == [UNSUPPORTED_CONTENT_WARNING]
     assert response.briefing is not None
     assert len(response.briefing.key_developments) == 1
     assert [str(source.url) for source in response.briefing.key_developments[0].sources] == [
@@ -158,7 +202,3 @@ def test_all_unsupported_generated_content_returns_safe_limited_response() -> No
 
     assert response.status == "limited_evidence"
     assert response.briefing is None
-    assert UNSUPPORTED_CONTENT_WARNING in response.warnings
-    assert "No source-supported generated content remained after validation." in (
-        response.warnings
-    )

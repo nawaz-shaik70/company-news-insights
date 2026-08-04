@@ -7,15 +7,17 @@ import { cn } from "@/lib/utils"
 export default function LandingPage() {
   const navigate = useNavigate()
   const [company, setCompany] = useState("")
+  const [submitting, setSubmitting] = useState(false)
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (e.nativeEvent && (e.nativeEvent as unknown as { isComposing?: boolean }).isComposing) {
       return
     }
-    const params = new URLSearchParams({
-      company: company.trim() || "Northwind Materials",
-    })
+    const normalizedCompany = company.trim()
+    if (submitting || normalizedCompany.length < 2) return
+    setSubmitting(true)
+    const params = new URLSearchParams({ company: normalizedCompany })
     navigate(`/briefing?${params.toString()}`)
   }
 
@@ -68,7 +70,11 @@ export default function LandingPage() {
               )}
             />
 
-            <Button type="submit" className="mt-5 w-full">
+            <Button
+              type="submit"
+              className="mt-5 w-full"
+              disabled={submitting || company.trim().length < 2}
+            >
               Generate Briefing
             </Button>
           </form>

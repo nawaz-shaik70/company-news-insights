@@ -2,22 +2,31 @@ import { useState, type FormEvent } from "react"
 import { ArrowLeft, Search } from "lucide-react"
 import { Button } from "@/components/ui/Button"
 import { Badge } from "@/components/ui/Badge"
-import { cn } from "@/lib/utils"
+import { cn, formatCompanyName } from "@/lib/utils"
+import type { BriefingStatus, NewsApiArticle } from "@/lib/types"
+
+type ArticleProvider = NewsApiArticle["provider"]
 
 export function WorkspaceHeader({
   company,
   period,
   articleCount,
+  providersUsed,
   onBack,
   onSearch,
   showMeta,
+  briefingStatus,
+  isLoading,
 }: {
   company: string
   period: number
   articleCount: number
+  providersUsed: ArticleProvider[]
   onBack: () => void
   onSearch: (company: string) => void
   showMeta: boolean
+  briefingStatus?: BriefingStatus
+  isLoading: boolean
 }) {
   const [value, setValue] = useState("")
   const [open, setOpen] = useState(false)
@@ -30,8 +39,14 @@ export function WorkspaceHeader({
     ) {
       return
     }
-    if (!value.trim()) return
-    onSearch(value.trim())
+    const normalizedValue = value.trim()
+    if (
+      !normalizedValue ||
+      (isLoading && normalizedValue.toLowerCase() === company.toLowerCase())
+    ) {
+      return
+    }
+    onSearch(normalizedValue)
     setValue("")
     setOpen(false)
   }
@@ -46,16 +61,38 @@ export function WorkspaceHeader({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="truncate text-base font-semibold text-foreground">
-                {company}
+                {formatCompanyName(company)}
               </h1>
               {showMeta ? (
-                <Badge tone="primary">Company briefing</Badge>
+                <Badge
+                  tone={briefingStatus === "complete" ? "primary" : "warning"}
+                >
+                  {briefingStatus === "complete"
+                    ? "Company briefing"
+                    : briefingStatus === "limited_evidence"
+                      ? "Limited evidence"
+                      : "Insufficient evidence"}
+                </Badge>
               ) : null}
             </div>
             {showMeta ? (
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Last {period} days · {articleCount} articles
-              </p>
+              <div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Last {period} days · {articleCount} articles
+                </p>
+                {providersUsed.length > 0 ? (
+                  <div
+                    className="mt-1 flex flex-wrap items-center gap-1.5"
+                    aria-label="News providers"
+                  >
+                    {providersUsed.map((provider) => (
+                      <Badge key={provider} tone="success">
+                        {provider}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             ) : (
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Preparing briefing
@@ -77,7 +114,15 @@ export function WorkspaceHeader({
                   "placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring",
                 )}
               />
-              <Button type="submit" size="sm">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={
+                  !value.trim() ||
+                  (isLoading &&
+                    value.trim().toLowerCase() === company.toLowerCase())
+                }
+              >
                 Search
               </Button>
               <Button

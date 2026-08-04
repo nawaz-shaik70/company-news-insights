@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-
 from fastapi.testclient import TestClient
 
 from app.api.briefings import get_briefing_service
@@ -29,10 +27,9 @@ class FakeBriefingService:
 def insufficient_response() -> BriefingResponse:
     return BriefingResponse(
         company="Acme",
-        generated_at=datetime(2026, 8, 2, tzinfo=timezone.utc),
         status="insufficient_evidence",
         article_count=0,
-        warnings=["No relevant articles were found in the last 30 days."],
+        providers_used=[],
         articles=[],
         briefing=None,
     )
@@ -51,6 +48,14 @@ def test_briefing_endpoint_returns_insufficient_evidence_response() -> None:
     assert response.json()["company"] == "Acme"
     assert response.json()["status"] == "insufficient_evidence"
     assert response.json()["briefing"] is None
+    assert set(response.json()) == {
+        "company",
+        "status",
+        "article_count",
+        "providers_used",
+        "articles",
+        "briefing",
+    }
 
 
 def test_briefing_endpoint_validates_company() -> None:

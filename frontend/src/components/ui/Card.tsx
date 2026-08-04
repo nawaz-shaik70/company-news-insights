@@ -42,7 +42,7 @@ export function CardTitle({
   children: ReactNode
 }) {
   return (
-    <h3 className={cn("text-sm font-semibold text-foreground", className)}>
+    <h3 className={cn("text-base font-semibold text-foreground", className)}>
       {children}
     </h3>
   )

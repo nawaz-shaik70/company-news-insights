@@ -1,9 +1,11 @@
+import asyncio
 from datetime import datetime
 from typing import Any
 
 import httpx
 from pydantic import ValidationError
 
+from app.core.article_utils import clean_text, normalize_source_name
 from app.core.errors import (
     NewsAuthenticationError,
     NewsConfigurationError,
@@ -15,11 +17,14 @@ from app.models.article import Article
 
 
 class NewsAPIProvider:
+    name = "NewsAPI"
+    fetch_limit = 15
+
     def __init__(
         self,
         api_key: str | None,
         base_url: str = "https://newsapi.org",
-        timeout_seconds: float = 10.0,
+        timeout_seconds: float = 5.0,
         client: httpx.AsyncClient | None = None,
     ) -> None:
         self._api_key = api_key.strip() if api_key else None
@@ -48,14 +53,17 @@ class NewsAPIProvider:
         }
 
         try:
-            if self._client is not None:
-                response = await self._client.get("/v2/everything", params=params)
-            else:
-                async with httpx.AsyncClient(
-                    base_url=self._base_url,
-                    timeout=self._timeout,
-                ) as client:
-                    response = await client.get("/v2/everything", params=params)
+            async with asyncio.timeout(self._timeout):
+                if self._client is not None:
+                    response = await self._client.get("/v2/everything", params=params)
+                else:
+                    async with httpx.AsyncClient(
+                        base_url=self._base_url,
+                        timeout=self._timeout,
+                    ) as client:
+                        response = await client.get("/v2/everything", params=params)
+        except TimeoutError as exc:
+            raise NewsTimeoutError("NewsAPI request timed out.") from exc
         except httpx.TimeoutException as exc:
             raise NewsTimeoutError("NewsAPI request timed out.") from exc
         except httpx.RequestError as exc:
@@ -115,12 +123,12 @@ class NewsAPIProvider:
 
         try:
             return Article(
-                title=title,
-                description=item.get("description"),
-                source=source or "Unknown source",
-                author=item.get("author"),
+                title=clean_text(str(title)) or "",
+                description=clean_text(item.get("description")),
+                source=normalize_source_name(source),
                 url=url,
                 published_at=published_at,
+                provider="NewsAPI",
             )
         except ValidationError:
             return None

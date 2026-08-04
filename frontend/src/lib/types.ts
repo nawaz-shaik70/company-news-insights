@@ -1,12 +1,3 @@
-export type NewsPeriod = 7 | 30 | 90
-
-export type SourceRef = {
-  /** id of the article that supports a claim */
-  articleId: string
-  /** short label shown in the citation chip, e.g. "Business Daily" */
-  label: string
-}
-
 export type Article = {
   id: string
   title: string
@@ -14,90 +5,88 @@ export type Article = {
   publishedAt: string // ISO date
   relativeTime: string // e.g. "2 hours ago"
   summary: string
-  relevance?: "High" | "Medium" | "Low"
-  category?:
-    | "Financials"
-    | "Products"
-    | "Partnerships"
-    | "Leadership"
-    | "General"
-  image?: string
   url: string
-  /** whether publisher provided full text */
-  fullTextAvailable: boolean
 }
 
 export type NewsApiArticle = {
   title: string
   description: string | null
   source: string
-  author: string | null
   url: string
   published_at: string
+  provider: "NewsAPI" | "Google News RSS"
 }
 
-export type CompanyNewsResponse = {
-  company: string
-  article_count: number
-  articles: NewsApiArticle[]
-}
+export type BriefingStatus =
+  | "complete"
+  | "limited_evidence"
+  | "insufficient_evidence"
 
-export type Insight = {
-  id: string
+export type SourceReference = {
   title: string
-  body: string
-  /** distinguishes reported facts from AI interpretation */
-  kind: "Reported fact" | "AI inference"
-  sources: SourceRef[]
+  source: string
+  url: string
 }
 
-export type Development = {
-  id: string
+export type CitedNarrative = {
+  text: string
+  sources: SourceReference[]
+}
+
+export type BriefingFinding = {
   title: string
   detail: string
-  sources: SourceRef[]
+  sources: SourceReference[]
 }
 
-export type Recommendation = {
-  id: string
-  text: string
-  sources?: SourceRef[]
+export type BriefingRecommendation = {
+  action: string
+  rationale: string
+  sources: SourceReference[]
 }
 
-export type Briefing = {
+export type BriefingContent = {
+  executive_summary: CitedNarrative | null
+  key_developments: BriefingFinding[]
+  risks_and_uncertainties: BriefingFinding[]
+  insights: BriefingFinding[]
+  recommendations: BriefingRecommendation[]
+}
+
+export type BriefingResponse = {
   company: string
-  period: NewsPeriod
-  generatedAt: string
-  articleCount: number
-
-  overview: {
-    executiveSummary: string
-    topDevelopments: Development[]
-    whyItMatters: string[]
-    risks: string[]
-    prepActions: string[]
-    discussionQuestions: string[]
-  }
-
-  articles: Article[]
-
-  insights: {
-    executiveSummary: string
-    keyDevelopments: Insight[]
-    implications: Insight[]
-    risks: Insight[]
-  }
-
-  recommendations: {
-    dueDiligence: Recommendation[]
-    discussionAreas: Recommendation[]
-    clientQuestions: string[]
-    signalsToMonitor: Recommendation[]
-  }
+  status: BriefingStatus
+  article_count: number
+  providers_used: Array<"NewsAPI" | "Google News RSS">
+  articles: NewsApiArticle[]
+  briefing: BriefingContent | null
 }
 
-export type BriefingState =
-  | { status: "loading" }
-  | { status: "success"; briefing: Briefing }
-  | { status: "empty" }
-  | { status: "error" }
+export type FollowUpArticle = {
+  title: string
+  description: string | null
+  source: string
+  url: string
+}
+
+export type FollowUpAnswer = {
+  text: string
+  sources: SourceReference[]
+}
+
+export type FollowUpTurn = {
+  question: string
+  answer: FollowUpAnswer
+}
+
+export type FollowUpRequest = {
+  company: string
+  question: string
+  articles: FollowUpArticle[]
+  briefing: BriefingContent | null
+  history: FollowUpTurn[]
+}
+
+export type FollowUpResponse = {
+  answer: FollowUpAnswer
+}

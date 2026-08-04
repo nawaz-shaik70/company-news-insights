@@ -12,8 +12,9 @@ from app.core.errors import (
     NewsTimeoutError,
 )
 from app.models.article import Article
+from app.providers.google_news import GoogleNewsProvider
 from app.providers.newsapi import NewsAPIProvider
-from app.services.news import NewsService
+from app.services.news import NewsProvider, NewsService
 
 router = APIRouter(prefix="/api", tags=["news"])
 
@@ -28,12 +29,23 @@ def get_news_service(settings: Annotated[Settings, Depends(get_settings)]) -> Ne
     api_key = (
         settings.news_api_key.get_secret_value() if settings.news_api_key else None
     )
-    provider = NewsAPIProvider(
-        api_key=api_key,
-        base_url=settings.news_api_base_url,
-        timeout_seconds=settings.news_api_timeout_seconds,
-    )
-    return NewsService(provider)
+    providers: list[NewsProvider] = []
+    if api_key:
+        providers.append(
+            NewsAPIProvider(
+                api_key=api_key,
+                base_url=settings.news_api_base_url,
+                timeout_seconds=settings.news_api_timeout_seconds,
+            )
+        )
+    if settings.google_news_enabled:
+        providers.append(
+            GoogleNewsProvider(
+                base_url=settings.google_news_base_url,
+                timeout_seconds=settings.google_news_timeout_seconds,
+            )
+        )
+    return NewsService(providers)
 
 
 @router.get("/news", response_model=CompanyNewsResponse)
@@ -51,7 +63,7 @@ async def get_company_news(
         )
 
     try:
-        articles = await service.get_company_news(company, days=days, limit=limit)
+        collection = await service.get_company_news(company, days=days, limit=limit)
     except NewsConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except NewsAuthenticationError as exc:
@@ -65,6 +77,6 @@ async def get_company_news(
 
     return CompanyNewsResponse(
         company=company,
-        article_count=len(articles),
-        articles=articles,
+        article_count=len(collection.articles),
+        articles=collection.articles,
     )

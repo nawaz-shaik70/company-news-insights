@@ -1,1 +1,1 @@
-"""Bain News Insights API package."""
+"""Company News Insights API package."""
