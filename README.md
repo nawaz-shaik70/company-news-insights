@@ -93,3 +93,30 @@ Create a production build:
 ```bash
 npm --prefix frontend run build
 ```
+
+## Docker
+
+Docker Compose builds the FastAPI backend and a production frontend served by
+Nginx. Create a root `.env` file containing your Gemini key; the file is ignored
+by Git:
+
+```dotenv
+GEMINI_API_KEY=replace-with-your-gemini-key
+NEWS_API_KEY=replace-with-your-newsapi-key
+```
+
+`NEWS_API_KEY` is optional. Start both services from the repository root:
+
+```bash
+docker compose up --build
+```
+
+The frontend is available at `http://localhost:5173`, the backend health check
+at `http://localhost:8000/api/health`, and Swagger UI at
+`http://localhost:8000/docs`.
+
+Stop and remove the containers with:
+
+```bash
+docker compose down
+```
