@@ -24,6 +24,7 @@ export function OverviewSection({
   briefing: BriefingContent
   articles: Article[]
 }) {
+  // Generated sections can be empty, so only render cards with useful content.
   const topArticles = articles.filter((article) => article.title.trim()).slice(0, 3)
   const summary = briefing.executive_summary?.text.trim()
   const developments = briefing.key_developments.filter(

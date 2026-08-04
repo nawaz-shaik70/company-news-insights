@@ -34,6 +34,7 @@ export function AskPanel({
   const [question, setQuestion] = useState("")
   const [turns, setTurns] = useState<FollowUpTurn[]>([])
   const [requestState, setRequestState] = useState<RequestState>({ phase: "idle" })
+  // Sequence IDs stop an older response from overwriting a newer question.
   const requestSequence = useRef(0)
   const controllerRef = useRef<AbortController | null>(null)
   const inFlight = useRef(false)
@@ -66,6 +67,7 @@ export function AskPanel({
         }),
       ),
       briefing,
+      // Keep enough context for follow-ups without growing the prompt forever.
       history: history.slice(-6),
     }
 

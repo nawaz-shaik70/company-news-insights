@@ -10,14 +10,35 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
 .venv/
 venv/
 
 # Node
 node_modules/
 dist/
+coverage/
+
+# Generated and temporary artifacts
+*.log
+*.pdf
+*.db
+*.sqlite
+*.sqlite3
+*.tmp
+*.temp
+*.bak
+*.backup
+*.orig
+*.rej
+*.patch
+*.diff
+*~
 
 # Editors and operating systems
 .DS_Store
+Thumbs.db
 .idea/
 .vscode/

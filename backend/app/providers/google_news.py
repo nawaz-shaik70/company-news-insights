@@ -33,6 +33,7 @@ class GoogleNewsProvider:
         to_date: datetime,
         page_size: int,
     ) -> list[Article]:
+        # Google RSS supports a relative window in the query rather than from/to fields.
         days = max(1, min(30, (to_date - from_date).days + 1))
         params = {
             "q": f'"{company}" when:{days}d',
@@ -65,6 +66,7 @@ class GoogleNewsProvider:
         except ElementTree.ParseError as exc:
             raise NewsProviderError("Google News RSS returned invalid XML.") from exc
 
+        # A malformed feed item is skipped so one bad entry does not fail the feed.
         articles: list[Article] = []
         for item in root.findall("./channel/item")[: max(1, page_size)]:
             article = self._normalize_item(item)

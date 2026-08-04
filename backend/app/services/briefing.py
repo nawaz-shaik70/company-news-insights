@@ -55,6 +55,7 @@ class BriefingService:
             )
 
         generated = await self._generator.generate_briefing(company, usable_articles)
+        # Model citations are accepted only when they point to an article we supplied.
         briefing, unsupported_content = self._validate_citations(
             generated,
             usable_articles,
@@ -82,6 +83,7 @@ class BriefingService:
         generated: GeminiBriefing,
         articles: list[Article],
     ) -> tuple[BriefingContent | None, bool]:
+        # URL normalization handles tracking parameters and trailing slashes consistently.
         article_by_url = {
             normalized: article
             for article in articles
@@ -158,6 +160,7 @@ class BriefingService:
                 article_by_url,
             )
             had_invalid |= invalid
+            # Unsupported findings are dropped rather than shown without evidence.
             if not sources:
                 had_invalid = True
                 continue

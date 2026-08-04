@@ -45,6 +45,7 @@ class NewsService:
 
         now = datetime.now(timezone.utc)
         from_date = now - timedelta(days=days)
+        # Providers run together so a slow source does not delay the other one.
         results = await asyncio.gather(
             *(
                 provider.fetch_articles(
@@ -63,6 +64,7 @@ class NewsService:
         for provider, result in zip(self._providers, results, strict=True):
             if isinstance(result, asyncio.CancelledError):
                 raise result
+            # One provider may fail while another still returns enough usable coverage.
             if isinstance(result, Exception):
                 logger.warning(
                     "News provider %s failed (%s).",

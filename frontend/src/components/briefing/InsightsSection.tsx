@@ -6,6 +6,7 @@ import { SectionHeading } from "@/components/SectionHeading"
 import type { BriefingContent, BriefingFinding } from "@/lib/types"
 
 export function InsightsSection({ briefing }: { briefing: BriefingContent }) {
+  // `as const` keeps each badge tone narrow enough for the Badge component.
   const groups = [
     {
       title: "Key developments",
@@ -16,7 +17,7 @@ export function InsightsSection({ briefing }: { briefing: BriefingContent }) {
     {
       title: "Possible business implications",
       findings: briefing.insights,
-      badge: "AI-generated insight",
+      badge: "AI-generated",
       tone: "primary" as const,
     },
     {

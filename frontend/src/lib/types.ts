@@ -1,3 +1,4 @@
+// Article is the UI-friendly shape; NewsApiArticle mirrors the backend response.
 export type Article = {
   id: string
   title: string

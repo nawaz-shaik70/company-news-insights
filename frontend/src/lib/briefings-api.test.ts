@@ -39,6 +39,30 @@ describe("createBriefing", () => {
   })
 })
 
+describe("exportBriefingPdf", () => {
+  it("posts the current briefing to the PDF endpoint", async () => {
+    const { exportBriefingPdf } = await import("@/lib/briefings-api")
+    const pdfBlob = new Blob(["pdf"], { type: "application/pdf" })
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      blob: async () => pdfBlob,
+    })
+    vi.stubGlobal("fetch", fetchMock)
+
+    const result = await exportBriefingPdf(responsePayload)
+
+    expect(result).toBe(pdfBlob)
+    const [url, options] = fetchMock.mock.calls[0] as [URL, RequestInit]
+    expect(url.toString()).toBe("http://localhost:8000/api/briefings/export.pdf")
+    expect(options).toMatchObject({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(responsePayload),
+    })
+  })
+})
+
 describe("askBriefing", () => {
   it("posts the stateless context to the follow-up endpoint", async () => {
     const fetchMock = vi.fn().mockResolvedValue({

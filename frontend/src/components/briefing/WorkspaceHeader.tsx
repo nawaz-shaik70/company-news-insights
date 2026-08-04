@@ -33,6 +33,7 @@ export function WorkspaceHeader({
 
   function submit(e: FormEvent) {
     e.preventDefault()
+    // IME composition can fire Enter before the user has finished the company name.
     if (
       e.nativeEvent &&
       (e.nativeEvent as unknown as { isComposing?: boolean }).isComposing

@@ -37,6 +37,7 @@ structured source_urls field.
 """.strip()
 
 
+# Sources are omitted here because the retained article list is the citation authority.
 def _briefing_context(briefing: BriefingContent | None) -> dict | None:
     if briefing is None:
         return None
@@ -72,6 +73,7 @@ def build_follow_up_prompt(
     briefing: BriefingContent | None,
     history: list[FollowUpTurn],
 ) -> str:
+    # Only compact text context is sent; full UI objects are unnecessary here.
     conversation = [
         {"question": turn.question, "answer": turn.answer.text}
         for turn in history

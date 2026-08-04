@@ -42,6 +42,7 @@ class NewsAPIProvider:
         if not self._api_key:
             raise NewsConfigurationError("NewsAPI credentials are not configured.")
 
+        # Keep the provider request narrow; the service performs final relevance ranking.
         params = {
             "q": f'"{company}"',
             "from": from_date.isoformat(),
@@ -76,6 +77,7 @@ class NewsAPIProvider:
         if not isinstance(raw_articles, list):
             raise NewsProviderError("NewsAPI returned an invalid articles payload.")
 
+        # NewsAPI occasionally returns removed or incomplete records, so normalize defensively.
         articles: list[Article] = []
         for item in raw_articles:
             article = self._normalize_article(item)

@@ -90,6 +90,7 @@ class GeminiProvider:
         client: genai.Client | None = None
         async_client: Any = None
         interactions = self._interactions
+        # An injected interaction client is used by tests; production creates the SDK client.
         if interactions is None:
             client = genai.Client(
                 api_key=self._api_key,
@@ -106,6 +107,7 @@ class GeminiProvider:
                     system_instruction=system_instruction,
                     store=False,
                     background=False,
+                    # The schema lets Pydantic validate the model output without manual parsing.
                     response_format={
                         "type": "text",
                         "mime_type": "application/json",
@@ -133,6 +135,7 @@ class GeminiProvider:
             raise GeminiResponseError("Gemini returned an empty response.")
 
         try:
+            # Treat malformed structured output as a provider failure, not partial data.
             return response_model.model_validate_json(output_text)
         except ValidationError as exc:
             raise GeminiResponseError(

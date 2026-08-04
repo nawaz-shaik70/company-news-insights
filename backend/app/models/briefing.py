@@ -16,6 +16,7 @@ class BriefingRequest(BaseModel):
         return value.strip() if isinstance(value, str) else value
 
 
+# Gemini-facing models keep raw URLs; the service later maps them to known articles.
 class GeminiCitedNarrative(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     source_urls: list[HttpUrl] = Field(min_length=1, max_length=10)
@@ -41,6 +42,7 @@ class GeminiBriefing(BaseModel):
     recommendations: list[GeminiRecommendation] = Field(max_length=6)
 
 
+# Public response models expose clean source details instead of raw model output.
 class SourceReference(BaseModel):
     title: str
     source: str

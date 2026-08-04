@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import BriefingPage from "@/pages/BriefingPage"
 import { createBriefing } from "@/lib/briefings-api"
+import { saveRecentBriefing } from "@/lib/history"
 import type { BriefingResponse } from "@/lib/types"
 
 vi.mock("@/lib/briefings-api", async () => {
@@ -104,10 +105,21 @@ function responseFor(
   }
 }
 
-function renderBriefing(company = "Microsoft") {
+function renderBriefing(
+  company = "Microsoft",
+  cachedBriefingId?: string,
+) {
   return render(
     <StrictMode>
-      <MemoryRouter initialEntries={[`/briefing?company=${company}`]}>
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/briefing",
+            search: `?company=${company}`,
+            state: cachedBriefingId ? { cachedBriefingId } : null,
+          },
+        ]}
+      >
         <Routes>
           <Route path="/briefing" element={<BriefingPage />} />
           <Route path="/" element={<div>Landing</div>} />
@@ -129,6 +141,7 @@ function deferred<T>() {
 
 beforeEach(() => {
   createBriefingMock.mockReset()
+  window.localStorage.clear()
 })
 
 afterEach(() => {
@@ -142,6 +155,38 @@ describe("BriefingPage", () => {
     renderBriefing("apple")
 
     expect(await screen.findByRole("heading", { name: "Apple" })).toBeInTheDocument()
+  })
+
+  it("opens a saved history response without creating a new briefing", async () => {
+    const cached = responseFor("Microsoft")
+    const [saved] = saveRecentBriefing(cached)
+
+    renderBriefing("Microsoft", saved.id)
+
+    expect(
+      await screen.findByText("Microsoft executive summary"),
+    ).toBeInTheDocument()
+    expect(createBriefingMock).not.toHaveBeenCalled()
+  })
+
+  it("uses local storage when a recent company is selected", async () => {
+    saveRecentBriefing(responseFor("Contoso"))
+    createBriefingMock.mockResolvedValue(responseFor("Microsoft"))
+    const user = userEvent.setup()
+
+    renderBriefing()
+
+    expect(
+      await screen.findByText("Microsoft executive summary"),
+    ).toBeInTheDocument()
+    expect(createBriefingMock).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole("button", { name: /^Contoso/ }))
+
+    expect(
+      await screen.findByText("Contoso executive summary"),
+    ).toBeInTheDocument()
+    expect(createBriefingMock).toHaveBeenCalledTimes(1)
   })
 
   it("sends one request under StrictMode and renders real briefing sections and citations", async () => {
@@ -211,7 +256,7 @@ describe("BriefingPage", () => {
 
     renderBriefing()
 
-    expect(await screen.findByText("Limited evidence")).toBeInTheDocument()
+    expect((await screen.findAllByText("Limited evidence")).length).toBeGreaterThan(0)
     expect(
       screen.queryByRole("complementary", { name: "Briefing evidence notes" }),
     ).not.toBeInTheDocument()

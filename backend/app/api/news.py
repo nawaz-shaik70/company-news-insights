@@ -30,6 +30,7 @@ def get_news_service(settings: Annotated[Settings, Depends(get_settings)]) -> Ne
         settings.news_api_key.get_secret_value() if settings.news_api_key else None
     )
     providers: list[NewsProvider] = []
+    # NewsAPI is optional; Google News keeps local setup usable without a paid key.
     if api_key:
         providers.append(
             NewsAPIProvider(

@@ -13,6 +13,7 @@ const LOADING_MESSAGES = [
 
 const LOADING_MESSAGE_INTERVAL_MS = 1800
 
+// Respect the OS setting before starting rotating text or pulse animations.
 function prefersReducedMotion() {
   return (
     typeof window !== "undefined" &&

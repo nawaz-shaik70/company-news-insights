@@ -41,6 +41,7 @@ def normalize_url(value: str) -> str | None:
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
         return None
 
+    # Tracking parameters would make the same story look like different URLs.
     query = urlencode(
         [
             (key, item)
@@ -67,6 +68,7 @@ def normalize_article(article: Article) -> Article | None:
     if not title or not url:
         return None
 
+    # Provider timestamps are normalized before recency scoring and comparisons.
     published_at = article.published_at
     if published_at.tzinfo is None:
         published_at = published_at.replace(tzinfo=timezone.utc)

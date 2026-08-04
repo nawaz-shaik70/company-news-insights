@@ -8,6 +8,7 @@ from app.core.config import get_settings
 settings = get_settings()
 
 app = FastAPI(title=settings.app_name)
+# CORS is limited to the configured frontend origins instead of being fully open.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

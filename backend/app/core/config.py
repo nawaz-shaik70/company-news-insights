@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     )
 
 
+# Settings are immutable during a process, so reading the env once is enough.
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

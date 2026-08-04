@@ -41,6 +41,7 @@ class FollowUpRequest(BaseModel):
     def strip_text(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
 
+    # The cap prevents an oversized browser history from becoming a huge model prompt.
     @model_validator(mode="after")
     def limit_context_size(self) -> "FollowUpRequest":
         context_characters = sum(

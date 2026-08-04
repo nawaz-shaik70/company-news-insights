@@ -164,6 +164,7 @@ def select_articles(
     limit: int,
     now: datetime | None = None,
 ) -> list[Article]:
+    # Selection runs in three passes: relevance, duplicate removal, then diversity.
     selection_time = now or datetime.now(timezone.utc)
     scored: list[ScoredArticle] = []
     for article in articles:
@@ -199,6 +200,7 @@ def is_company_relevant(article: Article, company: str) -> bool:
     matched_count = sum(word in text_words for word in company_words)
     topics = matched_topics(article)
 
+    # Names like Apple or Target need a business topic match to avoid unrelated stories.
     if len(company_words) == 1 and company_words[0] in AMBIGUOUS_COMPANY_NAMES:
         return company_words[0] in text_words and bool(topics)
     if f" {phrase} " in text:
@@ -246,6 +248,7 @@ def score_article(
     if article.description and len(article.description) >= 80:
         score += DESCRIPTION_WEIGHT
 
+    # Newer stories receive a small boost, but relevance still carries most of the score.
     age_days = max(0, (now - article.published_at).days)
     score += max(0, RECENCY_WEIGHT - min(age_days, RECENCY_WEIGHT))
 
@@ -262,6 +265,7 @@ def score_article(
 
 
 def deduplicate_articles(articles: list[ScoredArticle]) -> list[ScoredArticle]:
+    # Keep the strongest copy when providers publish near-identical headlines.
     ordered = sorted(articles, key=_strength_key, reverse=True)
     unique: list[ScoredArticle] = []
     for candidate in ordered:
@@ -292,6 +296,7 @@ def diversify_articles(
     selected_topics: set[str] = set()
     multiple_providers = len({item.article.provider for item in articles}) > 1
 
+    # Small bonuses spread results across providers, publishers, and business topics.
     while remaining and len(selected) < limit:
         eligible = [
             item

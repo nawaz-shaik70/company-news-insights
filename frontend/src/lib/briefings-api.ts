@@ -7,6 +7,7 @@ import type {
 } from "@/lib/types"
 
 const DEFAULT_API_BASE_URL = "http://localhost:8000"
+// The same client works locally and in deployment through one environment variable.
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
 ).replace(/\/$/, "")
@@ -96,6 +97,45 @@ export async function askBriefing(
     return (await response.json()) as FollowUpResponse
   } catch {
     throw new BriefingApiError("The follow-up service returned an invalid response.")
+  }
+}
+
+export async function exportBriefingPdf(
+  briefing: BriefingResponse,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const url = new URL("/api/briefings/export.pdf", API_BASE_URL)
+
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(briefing),
+      signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error
+    }
+    throw new BriefingApiError("Unable to connect to the PDF export service.")
+  }
+
+  if (!response.ok) {
+    let message = `PDF export failed with status ${response.status}.`
+    try {
+      const payload = (await response.json()) as { detail?: unknown }
+      if (typeof payload.detail === "string") message = payload.detail
+    } catch {
+      // Keep the status-based message when the response has no JSON body.
+    }
+    throw new BriefingApiError(message, response.status)
+  }
+
+  try {
+    return await response.blob()
+  } catch {
+    throw new BriefingApiError("The PDF export service returned an invalid file.")
   }
 }
 

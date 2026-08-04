@@ -26,6 +26,7 @@ generic consulting language, and investment advice.
 
 
 def build_briefing_prompt(company: str, articles: list[Article]) -> str:
+    # JSON keeps article fields unambiguous and easier for structured generation.
     evidence = [
         {
             "title": article.title,

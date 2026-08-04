@@ -51,6 +51,7 @@ class FollowUpService:
             briefing=request.briefing,
             history=request.history,
         )
+        # Company-specific answers must cite one of the retained briefing articles.
         sources = self._validate_sources(generated, request.articles)
         if generated.answer_mode != "general" and not sources:
             return self._limited_response()
@@ -63,6 +64,7 @@ class FollowUpService:
 
     @staticmethod
     def _clean_answer_text(text: str) -> str:
+        # Links live in structured source chips, so remove any URLs from the prose.
         text = MARKDOWN_LINK_PATTERN.sub(r"\1", text)
         text = PARENTHETICAL_URL_PATTERN.sub("", text)
         text = RAW_URL_PATTERN.sub("", text)

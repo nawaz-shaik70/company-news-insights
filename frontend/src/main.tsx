@@ -11,6 +11,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/briefing" element={<BriefingPage />} />
+        {/* Unknown URLs return to the search page instead of showing a blank screen. */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
